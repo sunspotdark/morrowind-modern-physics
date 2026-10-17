@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <string_view>
@@ -251,19 +252,24 @@ namespace MWPhysics
         float largest = 0;
         for (const SkinnedBone& bone : bones)
             largest = std::max(largest, bone.mRadius);
+        // The top of the body (the pelvis, say) always gets a part, whatever its size: the rest hangs from it, and
+        // it hangs from the skeleton's root, which nothing moves. Without one, it and the mesh it moves would stay
+        // standing where the actor stood, stretched up from the body lying below.
+        const auto isTop = [&](size_t i) { return bones[i].mParent < 0; };
         std::vector<size_t> chosen;
         for (size_t i = 0; i < bones.size(); ++i)
-            if (bones[i].mRadius >= largest * 0.2f && bones[i].mRadius > 1.f)
+            if (bones[i].mRadius > 1.f && (isTop(i) || bones[i].mRadius >= largest * 0.2f))
                 chosen.push_back(i);
-        constexpr size_t maxParts = 12;
-        if (chosen.size() > maxParts)
+        constexpr size_t maxParts = 12; // besides the top
+        std::vector<size_t> bySize;
+        std::copy_if(chosen.begin(), chosen.end(), std::back_inserter(bySize), [&](size_t i) { return !isTop(i); });
+        if (bySize.size() > maxParts)
         {
-            std::vector<size_t> bySize = chosen;
             std::nth_element(bySize.begin(), bySize.begin() + maxParts - 1, bySize.end(),
                 [&](size_t a, size_t b) { return bones[a].mRadius > bones[b].mRadius; });
             const float cutoff = bones[bySize[maxParts - 1]].mRadius;
-            std::erase_if(chosen, [&](size_t i) { return bones[i].mRadius < cutoff; });
-            chosen.resize(std::min(chosen.size(), maxParts));
+            std::erase_if(chosen, [&](size_t i) { return !isTop(i) && bones[i].mRadius < cutoff; });
+            chosen.resize(std::min(chosen.size(), maxParts + (chosen.size() - bySize.size())));
         }
         if (chosen.size() < 2)
             return nullptr;
