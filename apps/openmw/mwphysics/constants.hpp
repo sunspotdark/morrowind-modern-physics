@@ -21,6 +21,10 @@ namespace MWPhysics
     // to run unnecessarily Currently set to 0 because having the "unstuck"ing code run whenever possible prevents some
     // glitchy snagging issues
     static constexpr float sAllowedPenetration = 0.0f;
+
+    // Objects up to this size (game units, longest side) count as furniture for simulated objects: things wedged in
+    // them may pass through them until free. Anything larger (cave pieces, room shells) always stays solid.
+    static constexpr float sMaxFurnitureSize = 400.0f;
 }
 
 #endif

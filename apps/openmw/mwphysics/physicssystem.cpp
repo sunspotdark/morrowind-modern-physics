@@ -60,6 +60,7 @@
 
 #include "actor.hpp"
 #include "collisiontype.hpp"
+#include "constants.hpp"
 
 #include "closestnotmerayresultcallback.hpp"
 #include "contacttestresultcallback.hpp"
@@ -612,15 +613,16 @@ namespace MWPhysics
         {
             // Furniture often has a simplified collision mesh (a bookcase may be a hollow box). Simulated
             // objects need the real shape to rest on its shelves, so give them the rendered geometry instead.
-            // Large objects (buildings, rocks) keep the regular collision: too costly, and rarely needed.
+            // Interiors get it for everything: cave and room pieces have rough collision shells that would leave
+            // items sunk into the visible floor and walls. Large exterior objects (buildings, rocks) keep the
+            // regular collision: too costly there, and rarely needed.
             if (std::shared_ptr<const Resource::BulletShape> visible = mShapeManager->getVisibleShape(animationMesh))
             {
                 btVector3 aabbMin;
                 btVector3 aabbMax;
                 visible->mCollisionShape->getAabb(btTransform::getIdentity(), aabbMin, aabbMax);
                 const btVector3 size = (aabbMax - aabbMin) * ptr.getCellRef().getScale();
-                constexpr btScalar maxFurnitureSize = 400.f;
-                if (size[size.maxAxis()] <= maxFurnitureSize)
+                if (!ptr.getCell()->isExterior() || size[size.maxAxis()] <= sMaxFurnitureSize)
                     obj->setDetailShape(Resource::makeInstance(std::move(visible)));
             }
         }

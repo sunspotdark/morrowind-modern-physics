@@ -31,12 +31,14 @@
 
 #include "../mwrender/bulletdebugdraw.hpp"
 
+#include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 
 #include "../mwbase/environment.hpp"
 #include "../mwbase/world.hpp"
 
 #include "actor.hpp"
+#include "constants.hpp"
 #include "contacttestwrapper.h"
 #include "movementsolver.hpp"
 #include "object.hpp"
@@ -1249,11 +1251,88 @@ namespace MWPhysics
         if (mHasWater)
             applyWaterForces(mWaterHeight);
 
+        const std::vector<std::pair<btRigidBody*, btTransform>> before = collectMovingObjectsUnsafe();
+
         // We are already called once per fixed physics step, so no substepping.
         mDynamicsWorld->stepSimulation(mPhysicsDt, 0);
 
+        keepOutOfWallsUnsafe(before);
         updateFlyingObjects(flying);
         collectImpactsUnsafe();
+    }
+
+    std::vector<std::pair<btRigidBody*, btTransform>> PhysicsTaskScheduler::collectMovingObjectsUnsafe()
+    {
+        // Called with the collision world locked: the items (not parts of bodies) that may move this step.
+        std::vector<std::pair<btRigidBody*, btTransform>> moving;
+        const btCollisionObjectArray& objects = mDynamicsWorld->getCollisionObjectArray();
+        for (int i = 0; i < objects.size(); ++i)
+        {
+            btRigidBody* body = btRigidBody::upcast(objects[i]);
+            if (body == nullptr || body->isStaticOrKinematicObject() || !body->isActive())
+                continue;
+            if (dynamic_cast<const Object*>(static_cast<const PtrHolder*>(body->getUserPointer())) == nullptr)
+                continue;
+            moving.emplace_back(body, body->getWorldTransform());
+        }
+        return moving;
+    }
+
+    void PhysicsTaskScheduler::keepOutOfWallsUnsafe(const std::vector<std::pair<btRigidBody*, btTransform>>& before)
+    {
+        // Called with the collision world locked, after a step. Thin walls (one-sided triangles in cave and room
+        // meshes) can still be crossed: a fast throw between steps, or something pressed into a wall until the
+        // simulation resolves the overlap out the far side. The middle of an item never passes through anything
+        // solid, so if it did, the item goes back to where it was and bounces off.
+        struct WallCallback final : public btCollisionWorld::ClosestRayResultCallback
+        {
+            const btRigidBody& mBody;
+
+            WallCallback(const btRigidBody& body, const btVector3& from, const btVector3& to)
+                : ClosestRayResultCallback(from, to)
+                , mBody(body)
+            {
+                m_collisionFilterGroup = CollisionType_Dynamic;
+                m_collisionFilterMask = CollisionType_DynamicSupport;
+            }
+
+            bool needsCollision(btBroadphaseProxy* proxy) const override
+            {
+                const auto* other = static_cast<const btCollisionObject*>(proxy->m_clientObject);
+                // Not what it is allowed to pass through (furniture it is wedged in).
+                return other != &mBody && mBody.checkCollideWith(other)
+                    && ClosestRayResultCallback::needsCollision(proxy);
+            }
+        };
+
+        for (const auto& [body, transform] : before)
+        {
+            const btVector3 from = transform.getOrigin();
+            const btVector3 to = body->getWorldTransform().getOrigin();
+            if ((to - from).length2() < 0.5f * 0.5f)
+                continue;
+            WallCallback wall(*body, from, to);
+            mCollisionWorld->rayTest(from, to, wall);
+            if (!wall.hasHit())
+                continue;
+
+            const btVector3 normal = wall.m_hitNormalWorld;
+            const btVector3 velocity = body->getLinearVelocity();
+            const btVector3 bounced = (velocity - normal * (2 * velocity.dot(normal))) * 0.3f;
+            body->setWorldTransform(transform);
+            body->setInterpolationWorldTransform(transform);
+            body->setLinearVelocity(bounced);
+            body->setAngularVelocity(body->getAngularVelocity() * 0.5f);
+            body->setInterpolationLinearVelocity(bounced);
+            body->setInterpolationAngularVelocity(body->getAngularVelocity());
+            // The step already told the motion state where the body went; twice, so it has no steps left
+            // through the wall to show in between.
+            body->getMotionState()->setWorldTransform(transform);
+            body->getMotionState()->setWorldTransform(transform);
+            mCollisionWorld->updateSingleAabb(body);
+            Log(Debug::Verbose) << "[physics] kept an item from passing through a wall at (" << to.x() << ", "
+                                << to.y() << ", " << to.z() << ")";
+        }
     }
 
     void PhysicsTaskScheduler::collectImpactsUnsafe()
@@ -1639,9 +1718,20 @@ namespace MWPhysics
         PenetrationCallback penetrating(&body, 0.5f);
         ContactTestWrapper::contactTest(mCollisionWorld, &body, penetrating);
         std::vector<const btCollisionObject*>& wedgedIn = object->getWedgedIn();
+        // Indoors only furniture. A cave piece or room shell is floor, walls and ceiling in one: passing through it
+        // would let the item through every wall of it, so the simulation pushes the item out instead (indoors
+        // everything has its accurate collision, so placed items are barely in it). Outdoors big rocks and buildings
+        // have rough collision that placed items can sit deep inside, and the open sky is on the other side.
+        const bool interior = !object->getPtr().getCell()->isExterior();
         for (const btCollisionObject* other : penetrating.mOthers)
         {
             if (std::find(wedgedIn.begin(), wedgedIn.end(), other) != wedgedIn.end())
+                continue;
+            btVector3 otherMin;
+            btVector3 otherMax;
+            other->getCollisionShape()->getAabb(other->getWorldTransform(), otherMin, otherMax);
+            const btVector3 otherSize = otherMax - otherMin;
+            if (interior && otherSize[otherSize.maxAxis()] > sMaxFurnitureSize)
                 continue;
             body.setIgnoreCollisionCheck(other, true);
             wedgedIn.push_back(other);

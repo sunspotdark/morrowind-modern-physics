@@ -222,6 +222,8 @@ namespace MWPhysics
         std::vector<Impact> mImpacts;
         std::mutex mImpactsMutex;
         void collectImpactsUnsafe();
+        std::vector<std::pair<btRigidBody*, btTransform>> collectMovingObjectsUnsafe();
+        void keepOutOfWallsUnsafe(const std::vector<std::pair<btRigidBody*, btTransform>>& before);
         mutable std::mutex mHeldObjectMutex;
         MWRender::DebugDrawer* mDebugDrawer;
         std::vector<LOSRequest> mLOSCache;
