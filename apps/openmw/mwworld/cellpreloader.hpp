@@ -5,15 +5,13 @@
 
 #include <components/sceneutil/workqueue.hpp>
 
-#include <osg/ref_ptr>
-
 #include <map>
 #include <memory>
 #include <span>
 
-namespace osg
+namespace Misc
 {
-    class Stats;
+    class FrameStats;
 }
 
 namespace Resource
@@ -86,7 +84,7 @@ namespace MWWorld
         bool isTerrainLoaded(const PositionCellGrid& position, double referenceTime) const;
         void setTerrain(Terrain::World* terrain);
 
-        void reportStats(unsigned int frameNumber, osg::Stats& stats) const;
+        void reportStats(unsigned int frameNumber, Misc::FrameStats& stats) const;
 
     private:
         void clearAllTasks();
@@ -123,7 +121,7 @@ namespace MWWorld
         // Cells that are currently being preloaded, or have already finished preloading
         PreloadMap mPreloadCells;
 
-        std::vector<osg::ref_ptr<Terrain::View>> mTerrainViews;
+        std::vector<std::shared_ptr<Terrain::View>> mTerrainViews;
         std::vector<PositionCellGrid> mTerrainPreloadPositions;
         std::shared_ptr<TerrainPreloadItem> mTerrainPreloadItem;
         std::shared_ptr<SceneUtil::WorkItem> mUpdateCacheItem;

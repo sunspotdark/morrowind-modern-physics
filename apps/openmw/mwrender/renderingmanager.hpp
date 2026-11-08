@@ -17,6 +17,7 @@
 #include <memory>
 #include <span>
 #include <unordered_map>
+#include <vector>
 
 namespace osg
 {
@@ -80,6 +81,7 @@ namespace MWWorld
 {
     class GroundcoverStore;
     class Cell;
+    class WeatherStore;
 }
 
 namespace Debug
@@ -107,6 +109,9 @@ namespace MWRender
     class ObjectPaging;
     class Groundcover;
     class PostProcessor;
+    class InventoryPreview;
+    class RaceSelectionPreview;
+    class LocalMap;
 
     class RenderingManager : public MWRender::RenderingInterface
     {
@@ -123,10 +128,14 @@ namespace MWRender
 
         Resource::ResourceSystem* getResourceSystem();
 
+        std::unique_ptr<InventoryPreview> createInventoryPreview(const MWWorld::Ptr& character);
+        std::unique_ptr<RaceSelectionPreview> createRaceSelectionPreview();
+        std::unique_ptr<LocalMap> createLocalMap();
+
         const std::shared_ptr<SceneUtil::WorkQueue>& getWorkQueue() const;
         Terrain::World* getTerrain();
 
-        void preloadCommonAssets();
+        void preloadCommonAssets(const MWWorld::WeatherStore&);
 
         double getReferenceTime() const;
 
@@ -166,8 +175,8 @@ namespace MWRender
         void setWaterEnabled(bool enabled);
         void setWaterHeight(float level);
 
-        /// Take a screenshot of w*h onto the given image, not including the GUI.
-        void screenshot(osg::Image* image, int w, int h);
+        /// Take a screenshot of w*h, not including the GUI, encoded as JPEG. Empty on failure.
+        std::vector<char> screenshot(int w, int h);
 
         struct RayResult
         {
@@ -200,6 +209,10 @@ namespace MWRender
 
         /// Get normalized screen coordinates of the bounding box's summit, where (0,0) is the top left corner
         osg::Vec2f getScreenCoords(const osg::BoundingBox& bb);
+
+        /// Get the bounding box of the object's scene graph, leaving out nodes in ignoreMask. Invalid if the object
+        /// is not in the scene.
+        osg::BoundingBox getObjectBounds(const MWWorld::Ptr& ptr, unsigned int ignoreMask) const;
 
         void setSkyEnabled(bool enabled);
 
@@ -330,7 +343,7 @@ namespace MWRender
 
         std::shared_ptr<SceneUtil::WorkQueue> mWorkQueue;
 
-        osg::ref_ptr<SceneUtil::Light> mSunLight;
+        std::shared_ptr<SceneUtil::Light> mSunLight;
 
         DetourNavigator::Navigator& mNavigator;
         std::unique_ptr<NavMesh> mNavMesh;
@@ -351,7 +364,7 @@ namespace MWRender
         std::unique_ptr<EffectManager> mEffectManager;
         std::unique_ptr<SceneUtil::ShadowManager> mShadowManager;
         osg::ref_ptr<PostProcessor> mPostProcessor;
-        osg::ref_ptr<NpcAnimation> mPlayerAnimation;
+        std::unique_ptr<NpcAnimation> mPlayerAnimation;
         osg::ref_ptr<SceneUtil::PositionAttitudeTransform> mPlayerNode;
         std::unique_ptr<Camera> mCamera;
         osg::ref_ptr<Debug::DebugDrawer> mDebugDraw;

@@ -5,12 +5,11 @@
 #include <limits>
 #include <span>
 
-#include <osg/Stats>
-
 #include <components/debug/debuglog.hpp>
 #include <components/esm3/loadcell.hpp>
 #include <components/loadinglistener/reporter.hpp>
 #include <components/misc/constants.hpp>
+#include <components/misc/framestats.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/misc/resourcehelpers.hpp>
 #include <components/misc/strings/algorithm.hpp>
@@ -129,7 +128,7 @@ namespace MWWorld
                         constexpr VFS::Path::ExtensionView kf("kf");
                         kfname.changeExtension(kf);
                         if (vfs.exists(kfname))
-                            mPreloadedObjects.insert(mKeyframeManager->get(kfname));
+                            mPreloadedOwnedObjects.insert(mKeyframeManager->get(kfname));
                     }
 
                     mPreloadedObjects.insert(mSceneManager->getTemplate(mesh));
@@ -160,7 +159,7 @@ namespace MWWorld
 
         std::atomic<bool> mAbort;
 
-        osg::ref_ptr<Terrain::View> mTerrainView;
+        std::unique_ptr<Terrain::View> mTerrainView;
 
         // Keep the loaded objects alive for as long as this cell is preloaded. Two sets
         // because the render-owned ones are still osg::Object; they merge once those move
@@ -172,7 +171,7 @@ namespace MWWorld
     class TerrainPreloadItem : public SceneUtil::WorkItem
     {
     public:
-        explicit TerrainPreloadItem(const std::vector<osg::ref_ptr<Terrain::View>>& views, Terrain::World* world,
+        explicit TerrainPreloadItem(const std::vector<std::shared_ptr<Terrain::View>>& views, Terrain::World* world,
             std::span<const PositionCellGrid> preloadPositions)
             : mAbort(false)
             , mTerrainViews(views)
@@ -186,8 +185,8 @@ namespace MWWorld
             for (unsigned int i = 0; i < mTerrainViews.size() && i < mPreloadPositions.size() && !mAbort; ++i)
             {
                 mTerrainViews[i]->reset();
-                mWorld->preload(mTerrainViews[i], mPreloadPositions[i].mPosition, mPreloadPositions[i].mCellBounds,
-                    mAbort, mLoadingReporter);
+                mWorld->preload(mTerrainViews[i].get(), mPreloadPositions[i].mPosition,
+                    mPreloadPositions[i].mCellBounds, mAbort, mLoadingReporter);
             }
             mLoadingReporter.complete();
         }
@@ -198,7 +197,7 @@ namespace MWWorld
 
     private:
         std::atomic<bool> mAbort;
-        std::vector<osg::ref_ptr<Terrain::View>> mTerrainViews;
+        std::vector<std::shared_ptr<Terrain::View>> mTerrainViews;
         Terrain::World* mWorld;
         std::vector<PositionCellGrid> mPreloadPositions;
         Loading::Reporter mLoadingReporter;
@@ -369,7 +368,7 @@ namespace MWWorld
 
     void CellPreloader::setWorkQueue(std::shared_ptr<SceneUtil::WorkQueue> workQueue)
     {
-        mWorkQueue = workQueue;
+        mWorkQueue = std::move(workQueue);
     }
 
     void CellPreloader::syncTerrainLoad(Loading::Listener& listener)
@@ -469,7 +468,7 @@ namespace MWWorld
         mPreloadCells.clear();
     }
 
-    void CellPreloader::reportStats(unsigned int frameNumber, osg::Stats& stats) const
+    void CellPreloader::reportStats(unsigned int frameNumber, Misc::FrameStats& stats) const
     {
         stats.setAttribute(frameNumber, "CellPreloader Count", static_cast<double>(mPreloadCells.size()));
         stats.setAttribute(frameNumber, "CellPreloader Added", static_cast<double>(mAdded));

@@ -144,6 +144,10 @@
 ---
 -- Returns currently rendered Lua UI root Elements in this Lua context.
 -- If `layer` is provided, only Elements attached to that layer are returned.
+-- Elements in distinct MyGUI layer nodes are returned from lower to higher render order. Elements sharing a layer
+-- node, such as those on a non-overlapped layer, retain an unspecified relative order.
+-- All Lua-created layers do not share a single layer node, and thus individual elements in a Lua-created
+-- layer are returned in their rendering order bottom-to-top.
 -- Note: this returns Elements created with `ui.create`. It does not return native engine UI widgets or child layouts
 -- that are not separate Elements.
 -- @function [parent=#ui] getElements
@@ -395,6 +399,7 @@
 --     path = 'textures/my_mod/hand.dds',
 --     size = vector2(32, 32),
 --     hotspot = vector2(2, 1),
+--     rotation = math.pi / 2,
 -- }
 -- local button = ui.create {
 --     type = ui.TYPE.Widget,
@@ -406,11 +411,13 @@
 -- @field #string path Path to the texture file
 -- @field openmw.util#Vector2 size Cursor size in pixels
 -- @field openmw.util#Vector2 hotspot Position in pixels within the cursor texture that tracks the mouse pointer
+-- @field #number rotation Clockwise rotation in radians, normalized to [0, 2π)
 
 --- Table with arguments passed to ui.cursor.
 -- @type CursorResourceOptions
 -- @field #string path Path to the cursor texture file. Required
 -- @field openmw.util#Vector2 size Size of the cursor in pixels, at most 128 by 128. Required
 -- @field openmw.util#Vector2 hotspot Position in pixels within the cursor texture that tracks the mouse pointer. Required
+-- @field #number rotation Optional clockwise rotation in radians (0 by default). The hotspot is specified in the final rotated cursor canvas - rotation does not enlarge that canvas.
 
 return nil
