@@ -1097,6 +1097,12 @@ namespace MWPhysics
         MaybeExclusiveLock lock(mCollisionWorldMutex, mLockingPolicy);
         for (const auto& actor : actors)
         {
+            // A corpse pushes nothing: its body does, as a ragdoll. Its capsule is still there, moved along with
+            // the body and standing on its chest, so it would shove its own torso along the way it is already
+            // going, again every step: the torso spun, twisted against the limbs.
+            if (!actor->hasCollisionBody())
+                continue;
+            const MWWorld::LiveCellRefBase* const actorRef = actor->getPtr().mRef;
             const osg::Vec3f displacement = actor->getPosition() - actor->getPreviousPosition();
             btVector3 actorVelocity = Misc::Convert::toBullet(displacement) / mPhysicsDt;
             if (actorVelocity.length2() < 1.f)
@@ -1116,7 +1122,8 @@ namespace MWPhysics
                 if ((held != nullptr && contact.mBody == held->getCollisionObject()) || contact.mBody->getInvMass() == 0)
                     continue;
                 if (const auto* holder = static_cast<const PtrHolder*>(contact.mBody->getUserPointer());
-                    heldRef != nullptr && holder != nullptr && holder->getPtr().mRef == heldRef)
+                    holder != nullptr
+                    && ((heldRef != nullptr && holder->getPtr().mRef == heldRef) || holder->getPtr().mRef == actorRef))
                     continue;
 
                 // Push horizontally, away from the actor. If the contact is (nearly) vertical, e.g. the actor is

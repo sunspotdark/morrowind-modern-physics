@@ -50,6 +50,8 @@ namespace MWPhysics
          */
         void enableCollisionBody(bool collision);
 
+        bool hasCollisionBody() const { return mExternalCollisionMode; }
+
         void updateScale();
         void setRotation(osg::Quat quat);
 
