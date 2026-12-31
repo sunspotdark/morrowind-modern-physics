@@ -26,9 +26,9 @@ over, pick up and throw, projectiles that stick where they land, and ragdoll cor
 
 You need to own *The Elder Scrolls III: Morrowind* to play. This fork, like OpenMW, contains no game data.
 
-* Fork version: 1.1 (see the [changelog](#changelog))
-* Based on: OpenMW 0.52.0 (development version, upstream commit `628b6c2b72`, 2026-10-03)
-* Modified: October 2026, by sunspotdark (see [What this fork changes](#what-this-fork-changes) and the git
+* Fork version: 1.2 (see the [changelog](#changelog))
+* Based on: OpenMW 0.52.0 (the official release, tag `openmw-0.52.0`)
+* Modified: October to December 2026, by sunspotdark (see [What this fork changes](#what-this-fork-changes) and the git
   history for the full list of changes)
 * License: GPLv3, the same as OpenMW (see [LICENSE](LICENSE))
 
@@ -110,7 +110,17 @@ recoverable stuck projectiles = false
 Changelog
 ---------
 
-**v1.1**
+**v1.2**
+* Updated to the official OpenMW 0.52.0 release, with all of its
+  [new features and fixes](https://openmw.org/2026/openmw-0-52-0-released/). v1.1 was built on a development
+  version of it.
+* Items no longer sink into or slip through cave and room walls: interiors get detailed collision, and an item
+  that would pass through a wall is stopped.
+* Ragdolls: bodies no longer squash and spin wildly on the ground, and creatures such as scamps no longer
+  leave a spike standing up from the hips.
+* Fixed a freeze when an item in a crowded pile was thrown wildly off by the physics.
+
+**v1.1** (2026-10-17)
 * Recoverable stuck projectiles: arrows, bolts and thrown weapons you see stuck in a body are real and can be
   looted from the corpse (setting `recoverable stuck projectiles`). Shots into dead bodies stay in them and
   knock the ragdoll; missed enchanted arrows can be picked up (except area-effect ones).
