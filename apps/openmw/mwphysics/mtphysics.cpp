@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -735,6 +736,10 @@ namespace MWPhysics
     void PhysicsTaskScheduler::rayTest(const btVector3& rayFromWorld, const btVector3& rayToWorld,
         btCollisionWorld::RayResultCallback& resultCallback) const
     {
+        // (a ray that is not a number never ends over a terrain heightfield in Bullet: none cast)
+        if (!std::isfinite(rayFromWorld.x() + rayFromWorld.y() + rayFromWorld.z() + rayToWorld.x() + rayToWorld.y()
+                + rayToWorld.z()))
+            return;
         MaybeLock lock(mCollisionWorldMutex, mLockingPolicy);
         mCollisionWorld->rayTest(rayFromWorld, rayToWorld, resultCallback);
     }
@@ -1306,10 +1311,36 @@ namespace MWPhysics
             }
         };
 
+        const auto finite = [](const btVector3& v) {
+            return std::isfinite(v.x()) && std::isfinite(v.y()) && std::isfinite(v.z());
+        };
         for (const auto& [body, transform] : before)
         {
             const btVector3 from = transform.getOrigin();
             const btVector3 to = body->getWorldTransform().getOrigin();
+            // A body gone wild in the step (a position or speed no longer a number, or a jump of thousands of
+            // units: the solver blowing up on a crowded pile) is put back where it was, at rest. Bullet's ray march
+            // over the terrain never ends on such a ray, and it runs with the collision world locked: the game hung.
+            if (!finite(from) || !finite(to) || (to - from).length2() > 2048.f * 2048.f)
+            {
+                if (finite(from))
+                {
+                    body->setWorldTransform(transform);
+                    body->setInterpolationWorldTransform(transform);
+                    if (body->getMotionState() != nullptr)
+                        body->getMotionState()->setWorldTransform(transform);
+                }
+                body->setLinearVelocity(btVector3(0, 0, 0));
+                body->setAngularVelocity(btVector3(0, 0, 0));
+                body->setInterpolationLinearVelocity(btVector3(0, 0, 0));
+                body->setInterpolationAngularVelocity(btVector3(0, 0, 0));
+                if (finite(from))
+                    mCollisionWorld->updateSingleAabb(body);
+                Log(Debug::Warning) << "[physics] an item gone wild in a step put back at rest (from " << from.x()
+                                    << ", " << from.y() << ", " << from.z() << " to " << to.x() << ", " << to.y()
+                                    << ", " << to.z() << ")";
+                continue;
+            }
             if ((to - from).length2() < 0.5f * 0.5f)
                 continue;
             WallCallback wall(*body, from, to);
