@@ -55,6 +55,7 @@
 
 #include <components/settings/values.hpp>
 
+#include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
@@ -1745,6 +1746,11 @@ namespace MWWorld
             const float fatigue = std::clamp(mass * hit.mSpeed / 300.f, 1.f, 15.f);
             victim.getClass().onHit(victim, { { "fatigue", fatigue } }, hit.mObject.getCellRef().getRefId(),
                 getPlayerPtr(), true, MWMechanics::DamageSourceType::Ranged);
+            // People may cry out, as when struck by a weapon (that is in the Lua combat scripts, which this skips).
+            static const int iVoiceHitOdds
+                = getStore().get<ESM::GameSetting>().find("iVoiceHitOdds")->mValue.getInteger();
+            if (victim.getClass().isNpc() && Misc::Rng::roll0to99(getPrng()) < iVoiceHitOdds)
+                MWBase::Environment::get().getDialogueManager()->say(victim, ESM::RefId::stringRefId("hit"));
         }
 
         ImpactSounds::get().update(duration, *mPhysics, *mRendering);
