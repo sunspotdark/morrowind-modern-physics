@@ -4,6 +4,7 @@
     Bug #2633: Problems with water and transparent objects
     Bug #2708: Launcher: the position of disabled content files is not saved
     Bug #4749: Refraction in the water shader causes artifacts
+    Bug #4880: Single frames are slowed down by audio loading
     Bug #4954: Dwarven spectres are too transparent
     Bug #5061: Chameleon affects transparency of casting VFX
     Bug #6117: Combat AI target selection should prefer closer targets
@@ -82,14 +83,23 @@
     Bug #9444: Integer setting sliders skip numbers
     Bug #9447: ESM4 reader incorrectly subtracts 4 bytes from decompressed data size
     Bug #9448: ESM4 reader skips last record in content files
+    Bug #9481: Crash when a Lua Hit handler reads attack.weapon for a thrown weapon
+    Bug #9498: Crash when attempting to enchant
+    Bug #9518: Crash on saving from Lua script when no game is running
+    Bug #9522: Crash on opening the interface UI mod outside running game
+    Bug #9523: Crash on keeping a dynamic record across games by a menu script
+    Bug #9537: First-person arms and weapons are not drawn with antialiasing 1 on Mesa
+    Bug #9538: Timed animation.addGlow leaks
+    Bug #9544: Heap buffer overflow on accessing weather record in the menu script
     Feature #3602: Implement NiBillboardNode flags
     Feature #5712: Editor: Ensure content file order matches launcher order
     Feature #5887: Ability to deselect a search field
     Feature #6900: Clustered forward rendering
     Feature #6938: Support NiLookAtController
-    Feature #7586: Lua levelled item manipulation
-    Feature #7110: Lua bindings for starting and stopping global MWScripts
     Feature #7359: Custom skills and attributes
+    Feature #7511: Show loading screen during VFS initialization
+    Feature #7586: Lua levelled item manipulation
+    Feature #7710: Lua bindings for starting and stopping global MWScripts
     Feature #7743: Lua UI - Add padding property
     Feature #8241: Allow adding data directories to the launcher via dragging-and-dropping
     Feature #8546: Windows: Support reading files larger than 4GB
@@ -133,6 +143,7 @@
     Task #9116: element.content["name"] causes an error if it doesn't exist
     Task #9222: Delay rendering settings Lua UI until the user actually views that settings page
     Task #9404: Use debuginfod server(s) in Linux crash catcher
+    Task #9468: Possible incompatibility with platforms with unsigned char, e.g. Arm Linux
 
 0.51.0
 ------

@@ -127,7 +127,7 @@ Almalinux_Generic:
     CCACHE_SIZE: 1G
   before_script:
     - dnf install -y epel-release
-    - dnf install -y git binutils gcc-toolset-13 ccache cmake unzip pkg-config p7zip p7zip-plugins pipx mesa-libGL-devel libxkbcommon-devel mesa-libEGL-devel fontconfig
+    - dnf install -y git binutils gcc-toolset-13 ccache cmake unzip pkg-config p7zip p7zip-plugins python3-pip mesa-libGL-devel libxkbcommon-devel mesa-libEGL-devel fontconfig
     - source /opt/rh/gcc-toolset-13/enable
     - ./CI/linux/before_install_for_vcpkg.sh
   script:
@@ -199,7 +199,7 @@ Arch_Linux_Generic_Integration_Tests:
   extends: .base_Generic_Integration_Tests
   image: archlinux
   before_script:
-    - pacman --noconfirm -Sy python python-pip python-numpy python-matplotlib python-click xorg-server-xvfb alsa-utils git-lfs openal
+    - pacman --noconfirm -Syu python python-pip python-numpy python-matplotlib python-click xorg-server-xvfb alsa-utils git-lfs openal
     - python -m venv --system-site-packages testvenv
     - export PATH="$(pwd)/testvenv/bin:$PATH"
     - hash -r
